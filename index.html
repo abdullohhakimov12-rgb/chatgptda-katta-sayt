@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Ultimate Web Dashboard — AmetKit</title>
+  <meta name="description" content="A large, polished single-file web app: dashboard with kanban, notes, pomodoro, widgets, theming, and animations." />
+  <style>
+    /* ---------- Reset & base --------- */
+    :root{
+      --bg: #0b1020;
+      --card: #0f1724;
+      --muted: #94a3b8;
+      --accent: #ff3d81;
+      --glass: rgba(255,255,255,0.03);
+      --glass-2: rgba(255,255,255,0.02);
+      --success: #22c55e;
+      --danger: #ef4444;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, 'Helvetica Neue', Arial;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;background:linear-gradient(180deg,#06070a 0%, #071025 60%);color:#e6eef8}
+    img{max-width:100%;display:block}
+
+    /* ---------- Layout ---------- */
+    .app{display:grid;grid-template-columns:260px 1fr;gap:24px;min-height:100vh;padding:28px}
+    .sidebar{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border:1px solid rgba(255,255,255,0.03);backdrop-filter: blur(6px);padding:18px;border-radius:14px}
+    .brand{display:flex;align-items:center;gap:12px}
+    .logo{width:56px;height:56px;border-radius:10px;background:linear-gradient(135deg,#ff3d81, #7c4dff);display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff;box-shadow:0 8px 30px rgba(124,77,255,0.12)}
+    .brand h1{font-size:16px;margin:0}
+    .brand p{margin:0;font-size:12px;color:var(--muted)}
+
+    .nav{margin-top:18px;display:flex;flex-direction:column;gap:8px}
+    .nav button{background:transparent;border:0;color:var(--muted);padding:10px 12px;border-radius:10px;text-align:left;cursor:pointer;display:flex;align-items:center;gap:10px}
+    .nav button.active{background:linear-gradient(90deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));color:#fff}
+
+    .main{display:grid;grid-template-rows:auto 1fr;gap:18px}
+    .topbar{display:flex;align-items:center;justify-content:space-between;gap:12px}
+    .search{flex:1;margin-right:18px}
+    .search input{width:100%;padding:12px 14px;border-radius:12px;border:1px solid rgba(255,255,255,0.03);background:var(--glass);color:#e6eef8}
+
+    .widgets{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
+    .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border-radius:12px;padding:14px;border:1px solid rgba(255,255,255,0.03);min-height:88px}
+    .card h3{margin:0;font-size:13px}
+    .muted{color:var(--muted);font-size:12px}
+
+    /* ---------- Main grid ---------- */
+    .grid{display:grid;grid-template-columns:2fr 1.2fr;gap:18px}
+    .pane{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border-radius:12px;padding:14px;border:1px solid rgba(255,255,255,0.03)}
+
+    /* ---------- Kanban ---------- */
+    .kanban{display:flex;gap:12px;overflow:auto;padding-bottom:8px}
+    .column{min-width:260px;background:linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.00));padding:12px;border-radius:10px;border:1px dashed rgba(255,255,255,0.02)}
+    .col-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+    .task{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));padding:10px;border-radius:10px;margin-bottom:10px;cursor:grab}
+
+    /* ---------- Notes ---------- */
+    .notes{display:flex;flex-direction:column;gap:10px}
+    .note{padding:12px;border-radius:10px;background:var(--glass);min-height:80px}
+
+    /* ---------- Pomodoro ---------- */
+    .pomodoro{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px}
+    .timer{font-size:36px;font-weight:700}
+    .controls{display:flex;gap:10px}
+    .btn{padding:8px 12px;border-radius:8px;border:0;background:rgba(255,255,255,0.04);color:#fff;cursor:pointer}
+
+    /* ---------- Responsive ---------- */
+    @media (max-width:1000px){.app{grid-template-columns:1fr;padding:16px}.widgets{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}}
+
+    /* ---------- Small flourishes ---------- */
+    .neon{box-shadow:0 8px 40px rgba(255,61,129,0.12);border:1px solid rgba(255,61,129,0.18)}
+    .chip{display:inline-block;padding:6px 8px;border-radius:999px;font-size:12px;background:rgba(255,255,255,0.02)}
+
+    /* drag placeholder */
+    .placeholder{height:50px;border:2px dashed rgba(255,255,255,0.06);border-radius:8px;margin-bottom:8px}
+
+    /* theme light */
+    .light{--bg:#f4f7fb;--card:#ffffff;--muted:#475569;--accent:#0066ff;color:#0b1220}
+    .light body{background:linear-gradient(180deg,#f7fbff,#eef6ff)}
+  </style>
+</head>
+<body>
+<div class="app" id="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo">AK</div>
+      <div>
+        <h1>AmetKit</h1>
+        <p class="muted">Ultimate Dashboard</p>
+      </div>
+    </div>
+
+    <nav class="nav" id="mainNav">
+      <button class="active" data-view="dashboard">Dashboard</button>
+      <button data-view="kanban">Kanban</button>
+      <button data-view="notes">Notes</button>
+      <button data-view="pomodoro">Pomodoro</button>
+      <button data-view="settings">Settings</button>
+    </nav>
+
+    <div style="margin-top:18px">
+      <div class="muted">Themes</div>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <button class="chip" id="themeToggle">Toggle Dark</button>
+        <button class="chip" id="accentCycle">Accent</button>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <div class="search"><input id="search" placeholder="Search tasks, notes..." /></div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <div class="chip" id="clock">--:--</div>
+        <div class="chip" id="date">--</div>
+        <div style="width:44px;height:44px;border-radius:10px;background:linear-gradient(135deg,#ff3d81,#7c4dff);display:flex;align-items:center;justify-content:center;font-weight:700">AH</div>
+      </div>
+    </div>
+
+    <section>
+      <div class="widgets" id="widgets">
+        <div class="card neon" id="widget-1">
+          <h3>Quick Stats</h3>
+          <div class="muted">Tasks: <span id="countTasks">0</span> • Notes: <span id="countNotes">0</span></div>
+        </div>
+        <div class="card" id="widget-2">
+          <h3>Focus</h3>
+          <div class="muted">Pomodoro ready — 25 / 5</div>
+        </div>
+        <div class="card" id="widget-3">
+          <h3>Today</h3>
+          <div class="muted" id="todayTasks">No tasks for today</div>
+        </div>
+        <div class="card" id="widget-4">
+          <h3>Shortcuts</h3>
+          <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><span class="chip">N — new note</span><span class="chip">T — new task</span></div>
+        </div>
+      </div>
+
+      <div class="grid" style="margin-top:18px">
+        <div class="pane" id="leftPane">
+          <div id="viewArea">
+            <!-- Dashboard view shown by default -->
+            <div id="view-dashboard">
+              <h2>Welcome back!</h2>
+              <p class="muted">This is a full single-file project. Everything you do is saved locally (localStorage).</p>
+
+              <div style="margin-top:12px">
+                <h3>Kanban preview</h3>
+                <div class="kanban" id="kanbanPreview"></div>
+              </div>
+
+              <div style="margin-top:12px;display:flex;gap:12px">
+                <div style="flex:1">
+                  <h3>Notes preview</h3>
+                  <div class="notes" id="notesPreview"></div>
+                </div>
+                <div style="width:260px">
+                  <h3>Pomodoro</h3>
+                  <div class="card pomodoro" style="padding:12px">
+                    <div class="timer" id="miniTimer">25:00</div>
+                    <div class="controls"><button class="btn" id="miniStart">Start</button><button class="btn" id="miniReset">Reset</button></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div id="view-kanban" style="display:none">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <h2>Kanban Board</h2>
+                <div>
+                  <button class="btn" id="addColumn">+ Column</button>
+                  <button class="btn" id="addTask">+ Task</button>
+                </div>
+              </div>
+              <div class="kanban" id="kanban"></div>
+            </div>
+
+            <div id="view-notes" style="display:none">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <h2>Notes</h2>
+                <div>
+                  <button class="btn" id="newNote">+ New Note</button>
+                </div>
+              </div>
+              <div id="notesList" style="margin-top:10px"></div>
+            </div>
+
+            <div id="view-pomodoro" style="display:none">
+              <h2>Pomodoro Timer</h2>
+              <div style="display:flex;gap:12px;margin-top:12px">
+                <div class="pane card" style="flex:1">
+                  <div class="timer" id="pomTimer">25:00</div>
+                  <div class="controls" style="margin-top:10px"><button class="btn" id="startPom">Start</button><button class="btn" id="stopPom">Stop</button><button class="btn" id="resetPom">Reset</button></div>
+                </div>
+                <div class="pane card" style="width:260px">
+                  <h3>Settings</h3>
+                  <label class="muted">Work minutes</label>
+                  <input type="number" id="workMins" value="25" style="width:100%;padding:8px;margin-top:8px;border-radius:8px;background:transparent;border:1px solid rgba(255,255,255,0.04)" />
+                </div>
+              </div>
+            </div>
+
+            <div id="view-settings" style="display:none">
+              <h2>Settings</h2>
+              <p class="muted">Customize your dashboard experience.</p>
+              <div style="margin-top:12px;display:flex;gap:12px">
+                <div style="flex:1">
+                  <label class="muted">Accent color</label>
+                  <input id="accentColor" type="color" value="#ff3d81" style="width:100%;height:44px;border:0;border-radius:8px;margin-top:8px" />
+                </div>
+                <div style="width:200px">
+                  <label class="muted">Export / Import</label>
+                  <div style="display:flex;gap:8px;margin-top:8px"><button class="btn" id="exportBtn">Export</button><button class="btn" id="importBtn">Import</button></div>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <div class="pane" id="rightPane">
+          <h3>Quick Actions</h3>
+          <div style="margin-top:10px;display:flex;flex-direction:column;gap:8px">
+            <button class="btn" id="openKanban">Open Kanban</button>
+            <button class="btn" id="openNotes">Open Notes</button>
+            <button class="btn" id="startFocus">Start 25m</button>
+          </div>
+
+          <div style="margin-top:14px">
+            <h3>Short Notes</h3>
+            <div class="note" contenteditable id="quickNote">Type quick note... (saved automatically)</div>
+          </div>
+
+          <div style="margin-top:14px">
+            <h3>About</h3>
+            <div class="muted">Single-file, localStorage-based dashboard. Great starting point for bigger projects.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+/* ---------- Simple app state & helpers ---------- */
+const appKey = 'ametkit_v1';
+let state = JSON.parse(localStorage.getItem(appKey) || '{}');
+state.columns = state.columns || [
+  {id: 'todo', name: 'Todo', tasks: [{id:'t1',title:'Welcome to AmetKit',desc:'This is a demo task. Drag me!' }]},
+  {id: 'doing', name: 'Doing', tasks: []},
+  {id: 'done', name: 'Done', tasks: []}
+];
+state.notes = state.notes || [{id:'n1',title:'Welcome',content:'This is your first note. Edit me!'}];
+state.settings = state.settings || {work:25,accent:'#ff3d81'};
+
+function save(){localStorage.setItem(appKey, JSON.stringify(state));renderAll();}
+function uid(prefix='id'){return prefix+Math.random().toString(36).slice(2,9)}
+
+/* ---------- UI helpers ---------- */
+const views = document.querySelectorAll('#mainNav button');
+views.forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('#mainNav button').forEach(x=>x.classList.remove('active'));b.classList.add('active');showView(b.dataset.view)}));
+function showView(v){document.querySelectorAll('[id^="view-"]').forEach(el=>el.style.display='none');document.getElementById('view-'+v).style.display='block'}
+showView('dashboard');
+
+function tick(){const d=new Date();document.getElementById('clock').textContent=d.toLocaleTimeString();document.getElementById('date').textContent=d.toLocaleDateString();}
+setInterval(tick,1000);tick();
+
+function renderKanban(){const el=document.getElementById('kanban');const preview=document.getElementById('kanbanPreview');el.innerHTML='';preview.innerHTML='';
+state.columns.forEach(col=>{
+  const colEl=document.createElement('div');colEl.className='column';colEl.dataset.id=col.id;
+  colEl.innerHTML=`<div class="col-header"><strong>${col.name}</strong><div class="muted">${col.tasks.length}</div></div>`;
+  const list=document.createElement('div');
+  col.tasks.forEach(task=>{const t=document.createElement('div');t.className='task';t.draggable=true;t.dataset.taskId=task.id;t.innerHTML=`<strong>${task.title}</strong><div class='muted' style='font-size:12px'>${task.desc||''}</div>`;list.appendChild(t)});
+  colEl.appendChild(list);
+  el.appendChild(colEl);
+
+  const pCol=document.createElement('div');pCol.className='column';pCol.style.minWidth='200px';pCol.innerHTML=`<strong>${col.name}</strong>`;preview.appendChild(pCol);
+});
+initDrag();
+}
+
+function initDrag(){let dragged=null;
+document.querySelectorAll('.task').forEach(t=>{
+  t.addEventListener('dragstart',e=>{dragged=t; t.style.opacity=.4});
+  t.addEventListener('dragend',e=>{dragged=null; t.style.opacity=1; save();});
+});
+
+document.querySelectorAll('.column').forEach(col=>{
+  col.addEventListener('dragover',e=>{e.preventDefault();});
+  col.addEventListener('drop',e=>{
+    if(!dragged) return;
+    const fromId = findTaskColumn(dragged.dataset.taskId);
+    if(fromId){
+      const task = removeTaskFromColumn(fromId, dragged.dataset.taskId);
+      const toId = col.dataset.id;
+      const targetCol = state.columns.find(c=>c.id===toId);
+      targetCol.tasks.push(task);
+      save();
+    }
+  });
+});
+}
+function findTaskColumn(taskId){for(const c of state.columns){if(c.tasks.find(t=>t.id===taskId)) return c.id}return null}
+function removeTaskFromColumn(colId, taskId){const col=state.columns.find(c=>c.id===colId);const idx=col.tasks.findIndex(t=>t.id===taskId);return col.tasks.splice(idx,1)[0]}
+
+function renderNotes(){const list=document.getElementById('notesList');const preview=document.getElementById('notesPreview');list.innerHTML='';preview.innerHTML='';
+state.notes.forEach(n=>{
+  const card=document.createElement('div');card.className='note';card.innerHTML=`<strong>${n.title}</strong><div class='muted' style='font-size:13px'>${n.content.substring(0,120)}</div>`;
+  card.addEventListener('click',()=>openEditor(n.id));
+  list.appendChild(card);
+
+  const p=document.createElement('div');p.className='note';p.style.minHeight='50px';p.textContent=n.title;preview.appendChild(p);
+});
+}
+
+function openEditor(id){const n=state.notes.find(x=>x.id===id);const modal = prompt('Edit note title:', n.title); if(modal!==null){n.title=modal; save();}}
+
+const qn=document.getElementById('quickNote');qn.addEventListener('input',()=>{state.quick = qn.innerText; save();});
+if(state.quick) qn.innerText=state.quick;
+
+let miniInterval=null; let miniRemaining=25*60; function renderMini(){const m=document.getElementById('miniTimer');m.textContent = formatTime(miniRemaining);} function formatTime(s){const mm=Math.floor(s/60).toString().padStart(2,'0');const ss=(s%60).toString().padStart(2,'0');return mm+':'+ss}
+document.getElementById('miniStart').addEventListener('click',()=>{if(miniInterval) return; miniInterval=setInterval(()=>{miniRemaining--; renderMini(); if(miniRemaining<=0){clearInterval(miniInterval);miniInterval=null;miniRemaining=25*60;alert('Focus session finished!')}} ,1000)});
+document.getElementById('miniReset').addEventListener('click',()=>{clearInterval(miniInterval);miniInterval=null;miniRemaining=25*60;renderMini()});renderMini();
+
+let pomInterval=null; let pomRemaining=state.settings.work*60; function updatePom(){document.getElementById('pomTimer').textContent=formatTime(pomRemaining)}
+document.getElementById('startPom').addEventListener('click',()=>{if(pomInterval) return; pomInterval=setInterval(()=>{pomRemaining--; updatePom(); if(pomRemaining<=0){clearInterval(pomInterval);pomInterval=null;alert('Work session done!');} },1000)});
+document.getElementById('stopPom').addEventListener('click',()=>{clearInterval(pomInterval);pomInterval=null});
+document.getElementById('resetPom').addEventListener('click',()=>{clearInterval(pomInterval);pomInterval=null;pomRemaining = parseInt(document.getElementById('workMins').value||25)*60; updatePom();});
+
+document.getElementById('addColumn').addEventListener('click',()=>{const name = prompt('Column name:','New Column'); if(!name) return; state.columns.push({id:uid('col'),name,tasks:[]}); save();});
+document.getElementById('addTask').addEventListener('click',()=>{const title=prompt('Task title:','New Task'); if(!title) return; const to=prompt('Column id or name (leave blank -> Todo)'); let col = state.columns.find(c=>c.id===to||c.name===to) || state.columns[0]; col.tasks.push({id:uid('t'),title,desc:''}); save();});
+
+document.getElementById('newNote').addEventListener('click',()=>{const title=prompt('Note title:','Untitled'); if(title){state.notes.unshift({id:uid('n'),title,content:''}); save();}});
+
+document.getElementById('openKanban').addEventListener('click',()=>{document.querySelector('[data-view=kanban]').click()});
+document.getElementById('openNotes').addEventListener('click',()=>{document.querySelector('[data-view=notes]').click()});
+document.getElementById('startFocus').addEventListener('click',()=>{document.querySelector('[data-view=pomodoro]').click();document.getElementById('startPom').click()});
+
+document.getElementById('search').addEventListener('input',e=>{const q=e.target.value.toLowerCase();highlight(q)});
+function highlight(q){if(!q){document.querySelectorAll('.task').forEach(t=>t.style.outline='none');return;}document.querySelectorAll('.task').forEach(t=>{t.style.outline=t.innerText.toLowerCase().includes(q)?'2px solid rgba(255,61,129,0.18)':'none'});}
+
+document.getElementById('accentColor').addEventListener('input',e=>{document.documentElement.style.setProperty('--accent', e.target.value);state.settings.accent=e.target.value;save();});
+
+document.getElementById('exportBtn').addEventListener('click',()=>{const data=encodeURIComponent(JSON.stringify(state));const href='data:text/json;charset=utf-8,'+data;const a=document.createElement('a');a.href=href;a.download='ametkit-export.json';a.click();});
+
+document.getElementById('importBtn').addEventListener('click',()=>{const data=prompt('Paste exported JSON:');try{const obj=JSON.parse(data);state=obj;save();alert('Imported.');}catch(e){alert('Invalid JSON.')}});
+
+document.getElementById('accentCycle').addEventListener('click',()=>{const col = ['#ff3d81','#7c4dff','#00c2ff','#22c55e'][Math.floor(Math.random()*4)];document.documentElement.style.setProperty('--accent',col);state.settings.accent=col;save();});
+
+let dark=true;document.getElementById('themeToggle').addEventListener('click',()=>{dark=!dark;document.documentElement.classList.toggle('light',!dark);document.getElementById('themeToggle').textContent = dark? 'Toggle Dark':'Toggle Light';});
+
+function renderCounts(){document.getElementById('countTasks').textContent = state.columns.reduce((s,c)=>s+c.tasks.length,0);document.getElementById('countNotes').textContent=state.notes.length;}
+
+function renderAll(){renderKanban();renderNotes();renderCounts();updatePom();}
+renderAll();
+
+window.addEventListener('click',()=>{setTimeout(()=>initDrag(),50)});
+
+window.addEventListener('keydown',(e)=>{
+  if(e.key.toLowerCase()==='n'){document.getElementById('newNote').click();}
+  if(e.key.toLowerCase()==='t'){document.getElementById('addTask').click();}
+});
+
+window._state = state;
+</script>
+</body>
+</html>
